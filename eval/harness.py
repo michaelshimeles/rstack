@@ -30,8 +30,6 @@ ROOT = Path(__file__).resolve().parents[1]
 EVAL = ROOT / "eval"
 TASKS = {"tally": {"package": "tally"}, "courier": {"package": "courier"}}
 CONDITIONS = ("A", "B", "C")
-SKILLS = ("new-feature", "code-structure", "evidence-driven-testing", "before-and-after", "greploop",
-          "greploop-apps", "unslop")
 AGENT_MODEL = "claude-sonnet-5-5"
 JUDGE_MODEL = "claude-opus-5-5"
 REPLICATES = 3
@@ -58,6 +56,11 @@ def git_files(rev, prefix):
     output = subprocess.run(["git", "-C", str(ROOT), "ls-tree", "-r", "--name-only", rev, prefix],
                             capture_output=True, text=True, check=True).stdout
     return [line for line in output.splitlines() if line]
+
+
+def skills_at(rev):
+    """Top-level skill folders at REV, so condition A always ships the skills that revision had."""
+    return sorted(path.split("/")[0] for path in git_files(rev, ".") if re.fullmatch(r"[^/]+/SKILL\.md", path))
 
 
 def domain_section(domain_text):
@@ -89,7 +92,7 @@ def condition_files(task, condition, rev="HEAD"):
         files["AGENTS.md"] = (task_dir / "domain.md").read_bytes()
     elif condition == "A":
         files["AGENTS.md"] = rstack_agents_md(rev, (task_dir / "domain.md").read_text()).encode()
-        for skill in SKILLS:
+        for skill in skills_at(rev):
             for path in git_files(rev, f"{skill}/"):
                 files[f".claude/skills/{path}"] = git_show(rev, path)
     else:

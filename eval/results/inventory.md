@@ -1,25 +1,26 @@
 # Inventory of agent-facing text
 
-Sizes in bytes at `cdc284a` (before) and after the prune commit. The repo has no
+Sizes in bytes at `cdc284a` (before), after the prune commit (`3bc70bf`, the text the eval
+tested), and after applying the pre-registered rules to the eval results. The repo has no
 Cursor rules, no `CLAUDE.md`, and no architecture or spec docs. LICENSE files
 (legal text) and `docs/assets/workflow.*` (diagram) are out of scope.
 
-| File | Loaded | Before | After |
-|---|---|---:|---:|
-| `AGENTS.md` | every turn | 6,861 | 2,293 |
-| `new-feature/SKILL.md` | on demand | 3,051 | 1,601 |
-| `code-structure/SKILL.md` | on demand | 5,060 | 2,014 |
-| `evidence-driven-testing/SKILL.md` | on demand | 16,932 | 6,190 |
-| `before-and-after/SKILL.md` | on demand | 4,535 | 3,463 |
-| `greploop/SKILL.md` | on demand | 3,901 | 3,338 |
-| `greploop/references/github.md` | on demand | 4,029 | 2,109 |
-| `greploop/references/graphql-queries.md` | on demand | 999 | deleted |
-| `greploop/references/gitlab-api.md` | on demand | 2,631 | 2,631 |
-| `greploop/references/perforce.md` | on demand | 1,413 | 1,413 |
-| `greploop-apps/SKILL.md` | on demand | 1,074 | 1,074 |
-| `unslop/SKILL.md` | on demand | 6,758 | 6,758 |
-| **Agent-facing total** | | **57,244** | **32,884** |
-| `README.md` (for people) | when read | 9,648 | 10,633 |
+| File | Loaded | Before | After prune | After eval rules |
+|---|---|---:|---:|---:|
+| `AGENTS.md` | every turn | 6,861 | 2,293 | 303 |
+| `new-feature/SKILL.md` | on demand | 3,051 | 1,601 | 602 |
+| `code-structure/SKILL.md` | on demand | 5,060 | 2,014 | deleted |
+| `evidence-driven-testing/SKILL.md` | on demand | 16,932 | 6,190 | 6,338 |
+| `before-and-after/SKILL.md` | on demand | 4,535 | 3,463 | 3,463 |
+| `greploop/SKILL.md` | on demand | 3,901 | 3,338 | 1,391 |
+| `greploop/references/github.md` | on demand | 4,029 | 2,109 | deleted |
+| `greploop/references/graphql-queries.md` | on demand | 999 | deleted | deleted |
+| `greploop/references/gitlab-api.md` | on demand | 2,631 | 2,631 | 2,631 |
+| `greploop/references/perforce.md` | on demand | 1,413 | 1,413 | 1,413 |
+| `greploop-apps/SKILL.md` | on demand | 1,074 | 1,074 | 1,074 |
+| `unslop/SKILL.md` | on demand | 6,758 | 6,758 | 6,758 |
+| **Agent-facing total** | | **57,244** | **32,884** | **23,973** |
+| `README.md` (for people) | when read | 9,648 | 10,633 | 11,624 |
 
 ## Claims and what happened to them
 
@@ -67,3 +68,18 @@ cut to one routing line. J = judgment a check can't make: kept, shortened.
 | gitlab-api.md, perforce.md | none | none without platform access | kept; unevaluated |
 | greploop-apps | none | none | kept |
 | unslop | none (README promises the body matches upstream) | 12 of 31 patterns in `scripts/tells.py`; a test pins the body hash | the other 19 patterns, voice |
+
+## After the eval
+
+The rules in `PREREGISTRATION.md` failed for A against B and for B against C,
+so:
+
+| File | Rule | Now |
+|---|---|---|
+| `AGENTS.md` | 1, 2 | one line pointing at skill scripts, plus the repo's single check command |
+| `new-feature/SKILL.md` | 3 (opened 6/6, has scripts) | frontmatter and the two `worktree.py` commands |
+| `greploop/SKILL.md` | 3 (opened 6/6, has scripts) | frontmatter, the five `github_review.py` commands, GitLab and Perforce pointers |
+| `greploop/references/github.md` | 3 | deleted; its commands moved into `SKILL.md` |
+| `code-structure/` | 3 (opened 3/3 on courier, no scripts) | deleted |
+| `evidence-driven-testing`, `unslop` | 4 (opened 0/6 and 2/6) | kept; root lines naming them were already gone under rule 1 |
+| `before-and-after`, `greploop-apps`, GitLab and Perforce references | 5 | unchanged, unevaluated |

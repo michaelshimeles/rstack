@@ -1,17 +1,15 @@
 {
   "_note": "Bytes. Current size plus about 10 percent. Raise an entry in the change that needs it.",
   "files": {
-    "AGENTS.md": 2600,
+    "AGENTS.md": 400,
     "before-and-after/SKILL.md": 3900,
-    "code-structure/SKILL.md": 2300,
-    "evidence-driven-testing/SKILL.md": 7200,
+    "evidence-driven-testing/SKILL.md": 7000,
     "greploop-apps/SKILL.md": 1200,
-    "greploop/SKILL.md": 3700,
-    "greploop/references/github.md": 2400,
+    "greploop/SKILL.md": 1600,
     "greploop/references/gitlab-api.md": 2900,
     "greploop/references/perforce.md": 1600,
-    "new-feature/SKILL.md": 1800,
+    "new-feature/SKILL.md": 700,
     "unslop/SKILL.md": 7500
   },
-  "total": 37000
+  "total": 27000
 }

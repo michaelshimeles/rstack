@@ -25,7 +25,7 @@ def test_conditions_nest_and_differ_only_in_instruction_text(task):
     assert a["CLAUDE.md"] == b["CLAUDE.md"] == c["CLAUDE.md"] == b"@AGENTS.md\n"
     assert set(b) == set(c) == {"AGENTS.md", "CLAUDE.md"}
     skills = {path.split("/")[2] for path in a if path.startswith(".claude/skills/")}
-    assert skills == set(harness.SKILLS)
+    assert skills == set(harness.skills_at("HEAD")) and "new-feature" in skills
     assert all(path in ("AGENTS.md", "CLAUDE.md") or path.startswith(".claude/skills/") for path in a)
     domain = b["AGENTS.md"].decode()
     rstack = a["AGENTS.md"].decode()
@@ -190,3 +190,10 @@ def test_audit_ignores_directory_listings():
     events = [{"type": "assistant", "message": {"content": [
         {"type": "tool_use", "name": "Bash", "input": {"command": "ls .claude/skills/unslop/scripts/ && cat x"}}]}}]
     assert harness.audit_transcript(events)["opened"] == []
+
+
+def test_condition_a_ships_the_skills_of_the_given_revision():
+    # Replaying a run from before a skill was deleted must still ship that skill.
+    # cdc284a is on main, so it stays reachable after this branch merges.
+    files = harness.condition_files("courier", "A", rev="cdc284a")
+    assert any(path.startswith(".claude/skills/code-structure/") for path in files)

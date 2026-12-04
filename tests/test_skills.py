@@ -35,8 +35,8 @@ def frontmatter(skill):
 
 
 def test_expected_skills_exist():
-    assert SKILLS == ["before-and-after", "code-structure", "evidence-driven-testing", "greploop",
-                      "greploop-apps", "new-feature", "unslop"]
+    assert SKILLS == ["before-and-after", "evidence-driven-testing", "greploop", "greploop-apps", "new-feature",
+                      "unslop"]
 
 
 @pytest.mark.parametrize("skill", SKILLS)

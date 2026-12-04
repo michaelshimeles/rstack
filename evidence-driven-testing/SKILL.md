@@ -23,7 +23,9 @@ Pick evidence that fits the change, and reuse evidence already captured:
 - UI with no GUI: scripted screenshots or a Playwright video (headless path).
 - CLI, API, or performance: output pairs, or a probe with measured numbers
   saved to `probe-output.txt`. Rendering: frames plus pixel-diff values.
-- Bug fix: capture the failure before writing the fix. That is the "before".
+- Bug fix: `scripts/before_after.py -- <test command>` runs your new tests on
+  the base code and on yours without stashing, and writes the before/after
+  block for the PR. `scripts/pr_evidence.py` checks a PR body has both.
 - Docs only: check links and runnable examples. No recording.
 
 Evidence complements the repo's checks; it never replaces them.

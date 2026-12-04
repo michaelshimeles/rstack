@@ -1,0 +1,22 @@
+name: pr-evidence
+
+# Separate from checks.yml so a body edit reruns only this check and never
+# leaves a skipped run of the test job behind.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  pr-evidence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: PR body shows before and after evidence
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s\n' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
+          python3 evidence-driven-testing/scripts/pr_evidence.py "$RUNNER_TEMP/pr-body.md"

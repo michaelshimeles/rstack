@@ -80,6 +80,12 @@ def test_start_does_not_reuse_another_tasks_worktree(repo):
     assert code == 0 and kept["status"] == "already-isolated" and kept["path"] == first["path"]
 
 
+def test_a_task_name_that_is_a_prefix_of_another_does_not_match(repo):
+    _, first = run("start", "auth refactor", cwd=repo["app"])
+    code, other = run("start", "auth", cwd=first["path"])
+    assert code == 1 and other["status"] == "in-other-worktree"
+
+
 def test_start_refuses_an_unignored_directory_inside_the_checkout(repo):
     code, result = run("start", "task", "--root", str(repo["app"] / "trees"), cwd=repo["app"])
     assert code == 2 and "not ignored" in result["message"]

@@ -109,7 +109,8 @@ def start(task, base, prefix, root, cwd=None, new=False, here=False, fetch=True)
     git("rev-parse", "--show-toplevel", cwd=cwd)
     if not new and (current := assigned_worktree(cwd)):
         names = (current["branch"].rsplit("/", 1)[-1], Path(current["path"]).name)
-        if here or any(name.startswith(slug(task)) for name in names):
+        # The task's own name, or the name start gives it: the slug plus a 5-character suffix.
+        if here or any(re.fullmatch(re.escape(slug(task)) + r"(-[0-9a-f]{5})?", name) for name in names):
             return {"status": "already-isolated", **current,
                     "note": "this checkout is already a task worktree; keep using it (pass --new for a separate task)"}
         return {"status": "in-other-worktree", "ok": False, **current,

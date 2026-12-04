@@ -367,3 +367,40 @@ def test_resolve_only_touches_named_threads():
     github = FakeThreads([])
     assert REVIEW.resolve_threads(github, ["T1"]) == [{"id": "T1", "isResolved": True}]
     assert github.calls == [{"thread": "T1"}]
+
+
+def test_wait_stops_early_when_greptile_never_shows_up():
+    github = FakeGitHub()
+    ticks = iter([0, 100, 200])
+    with pytest.raises(REVIEW.ReviewError, match="may not be installed"):
+        REVIEW.wait_for_review(github, attempt(), 600, 10, clock=lambda: next(ticks), sleep=lambda _: None, idle=180)
+    assert github.polls == 2 and not github.posts
+
+
+def test_wait_keeps_waiting_once_greptile_is_active():
+    running = check(id=5, status="in_progress", started_at=AFTER)
+    github = FakeGitHub([{"checks": [running], "comments": [], "reviews": []}])
+    ticks = iter([0, 200, 400, 601])
+    with pytest.raises(REVIEW.ReviewError, match="timed out"):
+        REVIEW.wait_for_review(github, attempt(), 600, 10, clock=lambda: next(ticks), sleep=lambda _: None, idle=180)
+    assert github.polls == 3
+
+
+def test_a_bot_reaction_on_the_trigger_counts_as_activity():
+    class Reacting(FakeGitHub):
+        def reactions(self, *_args):
+            return [{"user": {"login": BOT}, "content": "eyes"}]
+    assert REVIEW.greptile_activity(Reacting(), attempt(trigger_id=99), [], [], []) is True
+    assert REVIEW.greptile_activity(FakeGitHub(), attempt(trigger_id=99), [], [], []) is False
+
+
+def test_start_refuses_past_the_iteration_cap(tmp_path):
+    for number in (1, 2):
+        (tmp_path / f"attempt-{number}.json").write_text("{}")
+    (tmp_path / "attempt-2.result.json").write_text("{}")
+    github = FakeGitHub()
+    with pytest.raises(REVIEW.ReviewError, match="iteration cap reached: 2"):
+        REVIEW.start(github, "owner/repo", 123, "@greptile", tmp_path / "attempt-3.json", [BOT], max_iterations=2)
+    assert not github.posts and not (tmp_path / "attempt-3.json").exists()
+    REVIEW.start(github, "owner/repo", 123, "@greptile", tmp_path / "attempt-3.json", [BOT], max_iterations=3)
+    assert len(github.posts) == 1

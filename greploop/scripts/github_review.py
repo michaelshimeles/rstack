@@ -20,6 +20,8 @@ from pathlib import Path
 
 DEFAULT_BOTS = ("greptile-apps[bot]", "greptile-apps-staging[bot]")
 STUCK_CHECK_SECONDS = 1800
+IDLE_SECONDS = 180
+MAX_ITERATIONS = 10
 
 
 class ReviewError(RuntimeError):
@@ -151,6 +153,9 @@ class GitHub:
             raise ReviewError("; ".join(error.get("message", "GraphQL error") for error in data["errors"]))
         return data["data"]
 
+    def reactions(self, repo, comment_id):
+        return self.pages(f"repos/{repo}/issues/comments/{comment_id}/reactions?per_page=100")
+
     def snapshot(self, repo, pr, head):
         return {
             "checks": self.pages(f"repos/{repo}/commits/{head}/check-runs?per_page=100&filter=all", "check_runs"),
@@ -168,7 +173,16 @@ def started_before(check, cutoff):
     return bool(started) and datetime.fromisoformat(started.replace("Z", "+00:00")) < cutoff
 
 
-def start(github, repo, pr, trigger, output, bots, stuck_after=STUCK_CHECK_SECONDS, ignored_checks=(), now=utc_now):
+def attempts_in(directory):
+    return sorted(path for path in directory.glob("*.json") if not path.name.endswith(".result.json"))
+
+
+def start(github, repo, pr, trigger, output, bots, stuck_after=STUCK_CHECK_SECONDS, ignored_checks=(), now=utc_now,
+          max_iterations=MAX_ITERATIONS):
+    # Every attempt file in the directory counts toward the cap, including reviews that led to no edits.
+    if output.parent.exists() and len(attempts_in(output.parent)) >= max_iterations:
+        raise ReviewError(f"iteration cap reached: {max_iterations} attempts in {output.parent}; report the result "
+                          "instead of raising the cap")
     # Reserve the path before posting so rerunning a command cannot post twice.
     output.parent.mkdir(parents=True, exist_ok=True)
     with output.open("x") as stream:
@@ -211,10 +225,30 @@ def start(github, repo, pr, trigger, output, bots, stuck_after=STUCK_CHECK_SECON
     return {key: value for key, value in attempt.items() if key not in snapshot}
 
 
-def wait_for_review(github, attempt, timeout, interval, clock=time.monotonic, sleep=time.sleep):
+def greptile_activity(github, attempt, checks, comments, reviews):
+    """Any sign since the trigger that Greptile is working on this PR."""
+    triggered, bots = attempt["triggered_at"], attempt["bots"]
+    old_checks = {str(item["id"]): item.get("started_at") for item in attempt["checks"]}
+    if any("greptile" in check.get("name", "").lower() and (check.get("started_at") or "") >= triggered
+           and old_checks.get(str(check["id"])) != check.get("started_at") for check in checks):
+        return True
+    if any(item.get("user", {}).get("login") in bots and (item.get("updated_at") or "") > triggered for item in comments):
+        return True
+    if any(item.get("user", {}).get("login") in bots and (item.get("submitted_at") or "") > triggered for item in reviews):
+        return True
+    try:
+        reactions = github.reactions(attempt["repo"], attempt["trigger_id"])
+    except (AttributeError, ReviewError):
+        return False
+    return any(same_login(item.get("user", {}).get("login"), bots) for item in reactions)
+
+
+def wait_for_review(github, attempt, timeout, interval, clock=time.monotonic, sleep=time.sleep, idle=IDLE_SECONDS):
     if attempt.get("status") != "triggered":
         raise ReviewError("attempt has no confirmed trigger; inspect the PR before retrying")
-    deadline = clock() + timeout
+    began = clock()
+    deadline = began + timeout
+    active = False
     while True:
         head = github.head(attempt["repo"], attempt["pr"])
         if head != attempt["head"]:
@@ -223,7 +257,14 @@ def wait_for_review(github, attempt, timeout, interval, clock=time.monotonic, sl
         result = evaluate(attempt, github.head(attempt["repo"], attempt["pr"]), **snapshot)
         if result["status"] == "review_ready":
             return result
-        remaining = deadline - clock()
+        active = active or greptile_activity(github, attempt, **snapshot)
+        now = clock()
+        if not active and now - began >= idle:
+            raise ReviewError(
+                f"no Greptile check, reaction, comment, or review {idle}s after the trigger; Greptile may not be "
+                "installed on this repository. If it is only slow, rerun wait with a larger --idle-timeout"
+            )
+        remaining = deadline - now
         if remaining <= 0:
             raise ReviewError(f"review timed out: {result['reason']}")
         sleep(min(interval, remaining))
@@ -323,12 +364,16 @@ def main(argv=None):
     begin.add_argument("--bot", action="append", help="exact trusted login; repeat for multiple bots")
     begin.add_argument("--stuck-after", type=positive, default=STUCK_CHECK_SECONDS,
                        help="seconds after which a running Greptile check no longer blocks a new trigger")
+    begin.add_argument("--max-iterations", type=positive, default=MAX_ITERATIONS,
+                       help="refuse to start once this many attempt files exist beside --output (default 10)")
     begin.add_argument("--ignore-check", type=positive, action="append", default=[],
                        help="check run ID confirmed stuck; repeat for several")
     wait = commands.add_parser("wait", help="read results without posting another trigger")
     wait.add_argument("attempt", type=Path)
     wait.add_argument("--timeout", type=positive, default=600)
     wait.add_argument("--interval", type=positive, default=10)
+    wait.add_argument("--idle-timeout", type=positive, default=IDLE_SECONDS,
+                      help="stop when Greptile shows no sign of activity this many seconds after the trigger")
     threads = commands.add_parser("threads", help="list unresolved Greptile review threads")
     threads.add_argument("--repo", required=True, help="owner/repository")
     threads.add_argument("--pr", type=positive, required=True)
@@ -343,10 +388,11 @@ def main(argv=None):
         if args.command == "start":
             result = start(
                 github, args.repo, args.pr, args.trigger, args.output, args.bot or DEFAULT_BOTS,
-                args.stuck_after, args.ignore_check,
+                args.stuck_after, args.ignore_check, max_iterations=args.max_iterations,
             )
         elif args.command == "wait":
-            result = wait_for_review(github, json.loads(args.attempt.read_text()), args.timeout, args.interval)
+            result = wait_for_review(github, json.loads(args.attempt.read_text()), args.timeout, args.interval,
+                                     idle=args.idle_timeout)
             result_path(args.attempt).write_text(json.dumps(result, indent=2) + "\n")
         elif args.command == "threads":
             found = unresolved_threads(github, args.repo, args.pr, args.bot or DEFAULT_BOTS)

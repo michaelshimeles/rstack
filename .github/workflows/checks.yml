@@ -24,3 +24,10 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg shellcheck
       - run: python -m pip install pytest pyyaml
       - run: scripts/check.sh "origin/${{ github.base_ref || 'main' }}"
+      - name: PR body shows before and after evidence
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s\n' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
+          python3 evidence-driven-testing/scripts/pr_evidence.py "$RUNNER_TEMP/pr-body.md"

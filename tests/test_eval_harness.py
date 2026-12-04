@@ -197,3 +197,28 @@ def test_condition_a_ships_the_skills_of_the_given_revision():
     # cdc284a is on main, so it stays reachable after this branch merges.
     files = harness.condition_files("courier", "A", rev="cdc284a")
     assert any(path.startswith(".claude/skills/code-structure/") for path in files)
+
+
+JUNIT = """<testsuites><testsuite name="pytest" tests="4" failures="1" errors="0" skipped="1">
+<testcase classname="zz_hidden_probes" name="test_a"/>
+<testcase classname="zz_hidden_probes" name="test_b"><failure message="x"/></testcase>
+<testcase classname="zz_hidden_probes" name="test_c"><skipped message="setup skip"/></testcase>
+<testcase classname="conftest_extra" name="test_padding"/>
+</testsuite></testsuites>"""
+
+
+def test_hidden_probes_count_only_executed_passes_against_the_fixed_total(tmp_path):
+    (tmp_path / "probes.xml").write_text(JUNIT)
+    cases = harness.junit_counts(tmp_path / "probes.xml")["cases"]
+    assert cases["zz_hidden_probes::test_c"] is False  # skipped is not passed
+    passed, total = harness.probe_tally("courier", cases)
+    assert (passed, total) == (1, 18)  # the extra test outside the probe file does not count
+
+
+def test_scores_are_complete_only_with_every_replicate_judged():
+    def row(task, condition, replicate, judged=True):
+        return {"task": task, "condition": condition, "replicate": replicate, "judged": judged}
+    rows = [row(t, c, r) for t in harness.TASKS for c in harness.CONDITIONS for r in (1, 2, 3)]
+    assert harness.scores_complete(rows)
+    assert not harness.scores_complete(rows[:-1])
+    assert not harness.scores_complete(rows[:-1] + [row(*[rows[-1][k] for k in ("task", "condition", "replicate")], judged=False)])

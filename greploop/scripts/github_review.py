@@ -342,6 +342,8 @@ def gate(github, attempt, result, bots):
     threads = unresolved_threads(github, attempt["repo"], attempt["pr"], bots)
     if threads:
         reasons.append(f"{len(threads)} unresolved Greptile thread(s)")
+    if github.head(attempt["repo"], attempt["pr"]) != head:
+        reasons.append("the PR head moved while gate was running; start a new attempt")
     return {"pass": not reasons, "head": head, "score": (result or {}).get("score"),
             "unresolved_threads": len(threads), "reasons": reasons}
 

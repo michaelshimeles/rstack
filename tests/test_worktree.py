@@ -72,6 +72,14 @@ def test_start_keeps_an_assigned_worktree(repo):
     assert separate["status"] == "created" and separate["path"] != first["path"]
 
 
+def test_start_does_not_reuse_another_tasks_worktree(repo):
+    _, first = run("start", "first task", cwd=repo["app"])
+    code, other = run("start", "second task", cwd=first["path"])
+    assert code == 1 and other["status"] == "in-other-worktree" and "--here" in other["note"]
+    code, kept = run("start", "second task", "--here", cwd=first["path"])
+    assert code == 0 and kept["status"] == "already-isolated" and kept["path"] == first["path"]
+
+
 def test_start_refuses_an_unignored_directory_inside_the_checkout(repo):
     code, result = run("start", "task", "--root", str(repo["app"] / "trees"), cwd=repo["app"])
     assert code == 2 and "not ignored" in result["message"]

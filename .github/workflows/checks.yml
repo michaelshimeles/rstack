@@ -2,6 +2,7 @@ name: checks
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
 
@@ -10,6 +11,8 @@ permissions:
 
 jobs:
   check:
+    # A body edit changes no code, so only the evidence job reruns for it.
+    if: github.event.action != 'edited'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,8 +27,14 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg shellcheck
       - run: python -m pip install pytest pyyaml
       - run: scripts/check.sh "origin/${{ github.base_ref || 'main' }}"
+
+  pr-evidence:
+    # Reruns when the PR body is edited, so the result follows the current text.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
       - name: PR body shows before and after evidence
-        if: github.event_name == 'pull_request'
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |

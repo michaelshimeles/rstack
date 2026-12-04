@@ -3,10 +3,12 @@
 
   before_after.py [--base origin/main] -- python3 -m pytest -q
 
-The base run uses `git archive` of --base plus your new or changed test files,
-so it shows whether those tests catch the bug. Nothing is stashed, checked out,
-or committed. Writes a Markdown before/after block (default
+The base run uses `git archive` of --base plus your new or changed test files
+and conftest.py files, so it shows whether those tests catch the bug. Nothing is
+stashed, checked out, or committed. Writes a Markdown before/after block (default
 .artifacts/before-after.md) for the PR body and prints a JSON summary.
+The base copy is not a Git checkout, so tests that run git on the repo fail
+there for that reason alone; read the before output.
 
 Exit 0 when the tests fail on the base and pass on your code; 1 otherwise.
 """
@@ -23,7 +25,8 @@ import tarfile
 import tempfile
 from pathlib import Path
 
-TEST_FILE = re.compile(r"(^|/)(tests?|__tests__|spec)/|(^|/)test_[^/]+$|_test\.[^/]+$|\.(test|spec)\.[^/]+$")
+# Test files plus pytest's conftest.py, so new fixtures reach the base run too.
+TEST_FILE = re.compile(r"(^|/)(tests?|__tests__|spec)/|(^|/)(test_[^/]+|conftest\.py)$|_test\.[^/]+$|\.(test|spec)\.[^/]+$")
 LINKED_DIRS = ("node_modules", ".venv", "venv", "vendor")
 
 

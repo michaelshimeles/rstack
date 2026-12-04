@@ -73,3 +73,13 @@ def test_the_report_satisfies_the_pr_body_check(project):
     result = subprocess.run([sys.executable, str(SCRIPTS / "pr_evidence.py"), str(project / ".artifacts/before-after.md")],
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stdout
+
+
+def test_a_new_conftest_fixture_is_carried_to_the_base(project):
+    # Without the branch's conftest.py the base run errors on a missing fixture,
+    # which is not the bug. With it, this test passes on the base too.
+    (project / "conftest.py").write_text("import pytest\n\n\n@pytest.fixture\ndef answer():\n    return 4\n")
+    (project / "tests/test_calc.py").write_text("from calc import double\n\n\ndef test_type(answer):\n    assert callable(double)\n")
+    code, result = run(*PYTEST, cwd=project)
+    assert "conftest.py" in result["tests"]
+    assert code == 1 and "don't show the bug" in result["reason"]

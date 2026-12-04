@@ -252,19 +252,32 @@ def pytest_in_sandbox(tree, args, junit):
         code, output = result.returncode, result.stdout[-4000:]
     except subprocess.TimeoutExpired:
         code, output = 124, "timeout"
-    counts = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0, "cases": {}}
     report = tree / junit
+    counts = junit_counts(report)
     if report.exists():
-        root = ElementTree.parse(report).getroot()
-        suites = [root] if root.tag == "testsuite" else list(root)
-        for suite in suites:
-            for key in ("tests", "failures", "errors", "skipped"):
-                counts[key] += int(suite.get(key, 0))
-            for case in suite.iter("testcase"):
-                failed = any(child.tag in ("failure", "error") for child in case)
-                counts["cases"][f"{case.get('classname')}::{case.get('name')}"] = not failed
         report.unlink()
     return {"exit_code": code, "output": output, **counts}
+
+
+def junit_counts(report):
+    """Totals and per-case results from a JUnit file. A case passed only if it ran and did not fail."""
+    counts = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0, "cases": {}}
+    if not report.exists():
+        return counts
+    root = ElementTree.parse(report).getroot()
+    for suite in [root] if root.tag == "testsuite" else list(root):
+        for key in ("tests", "failures", "errors", "skipped"):
+            counts[key] += int(suite.get(key, 0))
+        for case in suite.iter("testcase"):
+            passed = not any(child.tag in ("failure", "error", "skipped") for child in case)
+            counts["cases"][f"{case.get('classname')}::{case.get('name')}"] = passed
+    return counts
+
+
+def probe_tally(task, cases):
+    """P1 counts passes in the hidden probe file only, out of the pre-registered number of probes."""
+    passed = sum(ok for name, ok in cases.items() if name.split("::")[0].split(".")[0] == "zz_hidden_probes")
+    return min(passed, expected_probe_count(task)), expected_probe_count(task)
 
 
 def changed_paths(base_tree, tree):
@@ -329,8 +342,7 @@ def probe(task, out):
                                  "on_delivered": {k: on_delivered[k] for k in ("exit_code", "tests", "failures", "errors")}}
     shutil.rmtree(work)
 
-    passed = sum(probes["cases"].values())
-    total_probes = len(probes["cases"]) or expected_probe_count(task)
+    passed, total_probes = probe_tally(task, probes["cases"])
     scores = {
         "P1": round(5 * passed / total_probes, 2),
         "P2": int(suite["exit_code"] == 0 and suite["tests"] >= base_suite["tests"]),
@@ -672,7 +684,7 @@ def command_score(args):
         for condition in CONDITIONS:
             values = [row["total"] for row in rows if row["task"] == task and row["condition"] == condition]
             medians[task][condition] = statistics.median(values) if values else None
-    complete = all(value is not None for per_task in medians.values() for value in per_task.values())
+    complete = scores_complete(rows)
     decisions = [decide(medians, "A", "B"), decide(medians, "B", "C"), decide(medians, "A", "C")] if complete else []
     summary = {"medians": medians, "decisions": decisions, "rows": rows, "complete": complete,
                "agent_model": AGENT_MODEL, "judge_model": JUDGE_MODEL}
@@ -681,6 +693,13 @@ def command_score(args):
     (results / "scores.json").write_text(json.dumps(summary, indent=2) + "\n")
     (results / "scorecard.md").write_text(scorecard(summary))
     print((results / "scorecard.md").read_text())
+
+
+def scores_complete(rows):
+    """Decisions need all replicates of every task and condition, each one judged."""
+    judged = {(row["task"], row["condition"], row["replicate"]) for row in rows if row["judged"]}
+    return all((task, condition, replicate) in judged for task in TASKS for condition in CONDITIONS
+               for replicate in range(1, REPLICATES + 1))
 
 
 def scorecard(summary):

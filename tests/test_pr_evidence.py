@@ -40,3 +40,16 @@ def test_old_file_wording_counts_as_before():
 def test_new_tests_and_old_code_wording_counts_as_before():
     assert PR.check("With the new tests and the old code, `pytest` gave 12 failed, 9 passed.\n"
                     "With the fix, `pytest -q` gives 21 passed.")[0] is True
+
+
+@pytest.mark.parametrize("body", [
+    "Before:\n\nFAILED tests/test_x.py::test_x\n3 passed\n",
+    "**Before.**\n\n```text\nFAILED tests/test_x.py::test_x\n3 passed\n```\n",
+])
+def test_passes_inside_the_before_block_are_not_an_after(body):
+    assert PR.check(body)[0] is False
+    assert PR.check(body + "\nAfter: 4 passed.\n")[0] is True
+
+
+def test_a_prose_before_line_does_not_swallow_the_after():
+    assert PR.check("Before this change, `pytest` failed with 3 failures.\nWith all edits in, 10 passed.")[0] is True

@@ -353,6 +353,20 @@ def test_gate_passes_only_a_fresh_clean_five(result, pages, head, reason):
     assert outcome["reasons"] == ([] if reason is None else [reason])
 
 
+class PushDuringThreads(FakeThreads):
+    """The PR head moves while gate is reading review threads."""
+
+    def graphql(self, query, **variables):
+        self.current_head = OLD_HEAD if self.current_head == HEAD else self.current_head
+        return super().graphql(query, **variables)
+
+
+def test_gate_fails_when_a_push_lands_while_it_reads_threads():
+    outcome = REVIEW.gate(PushDuringThreads([([], False)]), attempt(), review_result(), [BOT])
+    assert outcome["pass"] is False
+    assert outcome["reasons"] == ["the PR head moved while gate was running; start a new attempt"]
+
+
 def test_gate_command_reads_the_saved_wait_result(tmp_path, monkeypatch):
     attempt_path = tmp_path / "attempt-1.json"
     attempt_path.write_text(json.dumps(attempt()))

@@ -105,11 +105,16 @@ def assigned_worktree(cwd):
     return None
 
 
-def start(task, base, prefix, root, cwd=None, new=False, fetch=True):
+def start(task, base, prefix, root, cwd=None, new=False, here=False, fetch=True):
     git("rev-parse", "--show-toplevel", cwd=cwd)
     if not new and (current := assigned_worktree(cwd)):
-        return {"status": "already-isolated", **current,
-                "note": "this checkout is already a task worktree; keep using it (pass --new for a separate task)"}
+        names = (current["branch"].rsplit("/", 1)[-1], Path(current["path"]).name)
+        if here or any(name.startswith(slug(task)) for name in names):
+            return {"status": "already-isolated", **current,
+                    "note": "this checkout is already a task worktree; keep using it (pass --new for a separate task)"}
+        return {"status": "in-other-worktree", "ok": False, **current,
+                "note": f"this checkout is a worktree for another task ({current['branch']}); rerun with "
+                        "--here if it was assigned to this task, or --new to start a separate one"}
     if fetch and git("remote", "get-url", base.split("/", 1)[0], cwd=cwd, check=False) is not None:
         git("fetch", "--quiet", base.split("/", 1)[0], cwd=cwd)
     base_sha = git("rev-parse", "--verify", "--quiet", f"{base}^{{commit}}", cwd=cwd, check=False)
@@ -166,12 +171,13 @@ def main(argv=None):
     begin.add_argument("--prefix", default="agent/", help="branch prefix (default agent/)")
     begin.add_argument("--root", help="worktrees directory (default <repo>-worktrees beside the checkout)")
     begin.add_argument("--new", action="store_true", help="create a worktree even if this checkout is one")
+    begin.add_argument("--here", action="store_true", help="keep using this worktree; it was assigned to this task")
     guard = commands.add_parser("check", help="exit 1 if this checkout is unsafe to commit or push from")
     guard.add_argument("--base", default="origin/main")
     args = parser.parse_args(argv)
     try:
         if args.command == "start":
-            result = start(args.task, args.base, args.prefix, args.root, new=args.new)
+            result = start(args.task, args.base, args.prefix, args.root, new=args.new, here=args.here)
         else:
             result = check(base=args.base)
     except WorktreeError as error:

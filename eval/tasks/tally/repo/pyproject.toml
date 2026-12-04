@@ -1,0 +1,9 @@
+[project]
+name = "tally"
+version = "0.3.1"
+description = "Total time-tracking entries per project."
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

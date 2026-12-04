@@ -3,71 +3,34 @@ name: new-feature
 description: Isolate repository edits in a Git worktree before starting a feature, fix, or documentation change. Preserve a worktree already assigned to the same task. Read-only reviews and investigations do not need a new worktree.
 ---
 
-# New Feature
+# New feature
 
-Each editing task gets its own worktree and branch, created from the latest
-`origin/main` unless the user specifies a different base. Read-only work can
-use the existing checkout. Never build on `main` or reuse another task's work.
+From inside the target repo, run this skill's script:
 
-## Check existing isolation first
+```bash
+python3 <this skill>/scripts/worktree.py start "<short task name>"
+cd <path it prints>
+```
 
-Inspect `git worktree list`, `git status --short`, the current branch, and the
-session's task assignment. If the environment already created a worktree for
-this task, keep its path and branch and skip steps 3 and 4. In step 5, use the
-actual assigned path. Do not infer isolation from the editor name or a branch
-prefix alone. Otherwise follow all steps.
+It fetches, creates `<repo>-worktrees/<task>-<suffix>` on branch
+`agent/<task>-<suffix>` from `origin/main`, keeps `.artifacts/` out of git,
+and prints open PRs with their files plus other checkouts with uncommitted
+work. If the current checkout is already a task worktree, it says so and
+creates nothing: keep working there. Use `--base` when the PR targets another
+branch, and `--prefix` or `--root` when the repo has its own conventions.
 
-## Steps
+Then decide what the script can't:
 
-1. **Sync**: `git fetch origin`.
+- Read the diffs of open PRs that touch your files. Independent edits can go
+  ahead. Ask only when they conflict in behavior, your task needs their
+  unfinished work, or ownership is unclear. Without `gh`, check the hosting
+  platform by hand and say so.
+- Install dependencies in the new worktree if the checks need them.
 
-2. **Scope check**: run `gh pr list` and skim the open PRs' changed files
-   (`gh pr diff <n> --name-only`). For shared files, read the overlapping
-   diffs. Independent edits may proceed in your own worktree. Ask for direction
-   only when the changes conflict in behavior, require another task's unfinished
-   work, or ownership is unclear. Check shared checkouts for uncommitted work
-   without changing it. On another hosting platform, use its equivalent PR/MR
-   tools; if unavailable, report the scope-check limitation and still isolate.
+Before committing or pushing, `worktree.py check` must exit 0. It fails on
+`main` or a detached HEAD and on tracked `.artifacts/` files, and warns when
+the branch is behind `origin/main`.
 
-3. **Name the task**: lowercase-with-hyphens plus a short unique suffix,
-   e.g. `user-auth-0816a`. If `git worktree add` fails because the name
-   exists, pick a different name — never force or reuse.
-
-4. **Create the worktree** from the repo root:
-
-   ```bash
-   git worktree add <worktrees-dir>/<task-name> \
-     -b <branch-prefix>/<task-name> origin/main
-   ```
-
-   Use a directory outside the checkout, or a **gitignored** directory inside
-   it, so worktrees cannot be committed by accident. Use a
-   consistent branch prefix (e.g. `agent/`). Follow the repo's conventions
-   if it defines them.
-
-5. **Enter and verify**:
-
-   ```bash
-   cd <worktrees-dir>/<task-name>
-   git branch --show-current   # must print your new branch, not main
-   ```
-
-   Confirm the required runtime version. Install dependencies inside the
-   worktree when needed for the task's checks. Documentation-only work does
-   not require installing an unrelated application toolchain.
-
-## Remember
-
-- Worktrees do **not** isolate dev-server ports or shared databases.
-  Tracked dependency lockfiles are separate in each worktree. Confirm a port answers
-  *your* process (`lsof -i :<port>`) before trusting what it serves, and
-  resolve lockfile conflicts by regenerating, never by hand-merging.
-- Keep the worktree until the PR is merged or closed. Cleanup after merge:
-
-  ```bash
-  git worktree remove <worktrees-dir>/<task-name>
-  git branch -D <branch-prefix>/<task-name>
-  ```
-
-  `-D` is expected: after a squash- or rebase-merge, `-d` refuses even
-  though the work is merged.
+After the PR merges or closes, run the `cleanup_after_merge` command that
+`start` printed. `git branch -D` is expected there, because `-d` refuses after
+a squash or rebase merge.

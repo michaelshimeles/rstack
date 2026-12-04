@@ -31,39 +31,35 @@ worktree and branch; do not switch another task's checkout to the PR branch.
 Use the repository and session context, not an installed executable alone.
 Read only the relevant reference:
 
-- [GitHub](references/github.md): the bundled helper tracks each trigger and
-  waits for a scored review tied to the current commit.
+- [GitHub](references/github.md): `scripts/github_review.py` starts, waits
+  for, and gates a review tied to the current commit.
 - [GitLab](references/gitlab-api.md): use notes and resolvable discussions;
   CI pipeline activity alone does not identify a Greptile review.
 - [Perforce](references/perforce.md): use the configured Swarm or site adapter.
 
 ## Review cycle
 
-1. Confirm the target revision, clean task ownership, and effective iteration
-   cap. Run relevant checks before publishing edits and push or shelve them.
-2. Start one review attempt using the platform reference. Record its trigger
-   and revision. Wait at most 10 minutes for fresh results; do not reuse an
-   earlier score just because it belongs to the same commit.
-3. Read the entire fresh summary, including general-comment findings. Fetch
-   all pages of unresolved Greptile threads. An empty inline-comment list does
-   not prove the summary contains no remaining work. Older unresolved threads
-   remain relevant until addressed, even after their lines become outdated.
-4. If the current review is 5/5, no actionable Greptile findings remain, and
-   relevant checks pass, finish. Otherwise evaluate each finding in context.
-   Fix valid issues within the task. For a false positive, record the reason
-   and supporting evidence before resolving it. Do not change correct code
-   merely to chase the score or resolve other reviewers' threads.
-5. Run checks for the fixes. Commit only task files, push or re-shelve, then
-   resolve the specific threads whose fixes are published. Use explicit file
-   paths when staging. If no code changed, skip the commit and push.
-6. Start a new attempt for the resulting revision if the cap permits it.
-   A changed head invalidates the old attempt. Do not reuse an attempt file
-   or retrigger merely because a poll has not returned yet.
+1. Confirm the target revision, that the branch is your task's, and the cap.
+   Run the project's checks, then push or shelve.
+2. Start one review attempt per the platform reference and wait at most 10
+   minutes for a fresh result. An earlier score for the same commit does not
+   count.
+3. Read the whole fresh summary, including general-comment findings, and all
+   unresolved Greptile threads, older ones included.
+4. On GitHub, finish when `gate` passes and the project's checks pass.
+   Elsewhere, finish on a fresh 5/5 with no actionable findings left.
+5. Otherwise judge each finding in context. Fix valid ones within the task.
+   For a false positive, record why with evidence before resolving it. Don't
+   change correct code to chase the score, and don't resolve other reviewers'
+   threads.
+6. Run checks, commit only task files (explicit paths), push, then resolve
+   the threads those fixes address. Start the next attempt if the cap allows.
+   A new head invalidates the old attempt. Don't retrigger just because a poll
+   is slow.
 
-Stop when the cap is reached, a review times out, the integration is unavailable,
-or the remaining findings require a scope decision. Report the actual result
-and remaining work. Do not raise the cap automatically or call a partial
-result complete. The iteration cap includes reviews that produce no edits.
+Stop at the cap (reviews with no edits count), a timeout, an unavailable
+integration, or a finding that needs a scope decision. Never raise the cap or
+call a partial result complete.
 
 ## Report
 

@@ -302,3 +302,68 @@ def test_api_errors_are_reported_instead_of_treated_as_missing_reviews(monkeypat
     monkeypatch.setattr(subprocess, "run", lambda *a, **kw: subprocess.CompletedProcess(a, 1, "", "HTTP 403"))
     with pytest.raises(REVIEW.ReviewError, match="HTTP 403"):
         REVIEW.GitHub().snapshot("owner/repo", 123, HEAD)
+
+
+class FakeThreads:
+    def __init__(self, pages, head=HEAD):
+        self.pages = pages
+        self.current_head = head
+        self.calls = []
+
+    def head(self, *_args):
+        return self.current_head
+
+    def graphql(self, query, **variables):
+        self.calls.append(variables)
+        if "resolveReviewThread" in query:
+            return {"resolveReviewThread": {"thread": {"id": variables["thread"], "isResolved": True}}}
+        index = 0 if variables.get("cursor") is None else int(variables["cursor"])
+        nodes, more = self.pages[index]
+        return {"repository": {"pullRequest": {"reviewThreads": {
+            "pageInfo": {"hasNextPage": more, "endCursor": str(index + 1)}, "nodes": nodes}}}}
+
+
+def thread(thread_id, login="greptile-apps", resolved=False):
+    return {"id": thread_id, "isResolved": resolved, "isOutdated": False, "path": "a.py", "line": 3,
+            "comments": {"nodes": [{"author": {"login": login}, "body": "Fix this", "url": "u"}]}}
+
+
+def test_threads_follow_every_page_and_keep_only_unresolved_greptile_threads():
+    github = FakeThreads([([thread("T1"), thread("T2", resolved=True)], True),
+                          ([thread("T3", login="human"), thread("T4")], False)])
+    found = REVIEW.unresolved_threads(github, "owner/repo", 123, [BOT])
+    assert [item["id"] for item in found] == ["T1", "T4"]
+    assert github.calls[0]["cursor"] is None and github.calls[1]["cursor"] == "1"
+
+
+def review_result(**overrides):
+    return {"status": "review_ready", "head": HEAD, "score": 5, **overrides}
+
+
+@pytest.mark.parametrize("result,pages,head,reason", [
+    (review_result(), [([], False)], HEAD, None),
+    (review_result(score=4), [([], False)], HEAD, "score is 4/5"),
+    (review_result(), [([thread("T1")], False)], HEAD, "1 unresolved Greptile thread(s)"),
+    (review_result(), [([], False)], OLD_HEAD, "the PR head moved after the review; start a new attempt"),
+    (None, [([], False)], HEAD, "no fresh scored review for this attempt; run wait first"),
+])
+def test_gate_passes_only_a_fresh_clean_five(result, pages, head, reason):
+    outcome = REVIEW.gate(FakeThreads(pages, head=head), attempt(), result, [BOT])
+    assert outcome["pass"] is (reason is None)
+    assert outcome["reasons"] == ([] if reason is None else [reason])
+
+
+def test_gate_command_reads_the_saved_wait_result(tmp_path, monkeypatch):
+    attempt_path = tmp_path / "attempt-1.json"
+    attempt_path.write_text(json.dumps(attempt()))
+    REVIEW.result_path(attempt_path).write_text(json.dumps(review_result(score=3)))
+    monkeypatch.setattr(REVIEW, "GitHub", lambda: FakeThreads([([], False)]))
+    assert REVIEW.main(["gate", str(attempt_path)]) == 3
+    REVIEW.result_path(attempt_path).write_text(json.dumps(review_result()))
+    assert REVIEW.main(["gate", str(attempt_path)]) == 0
+
+
+def test_resolve_only_touches_named_threads():
+    github = FakeThreads([])
+    assert REVIEW.resolve_threads(github, ["T1"]) == [{"id": "T1", "isResolved": True}]
+    assert github.calls == [{"thread": "T1"}]

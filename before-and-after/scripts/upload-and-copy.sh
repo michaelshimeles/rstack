@@ -80,7 +80,8 @@ fi
 # Upload function using adapter
 upload_file() {
     local file="$1"
-    local filename=$(basename "$file")
+    local filename
+    filename=$(basename "$file")
 
     echo "Uploading: $filename (via $IMAGE_ADAPTER)" >&2
 

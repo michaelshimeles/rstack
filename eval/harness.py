@@ -455,7 +455,7 @@ def audit_transcript(events):
                     path = f"{match[1]}/{match[2]}"
                     if path.endswith((".py", ".sh", ".mjs")):
                         scripts.add(path)
-                    elif re.search(r"\b(cat|sed|head|tail|less|more|bat|awk|grep)\b", text):
+                    elif path.endswith(".md") and re.search(r"\b(cat|sed|head|tail|less|more|bat|awk|grep)\b", text):
                         opened.add(path)
                 if re.search(r"\b(cat|sed|head|less)\b[^|;&]*\bAGENTS\.md\b", text):
                     opened.add("AGENTS.md")
@@ -464,9 +464,10 @@ def audit_transcript(events):
 
 
 def final_message(events):
-    for event in reversed(events):
-        if event.get("type") == "result":
-            return event.get("result") or ""
+    """Every report the user saw. Background tasks re-invoke the agent, which adds result events."""
+    results = [event.get("result") or "" for event in events if event.get("type") == "result"]
+    if any(results):
+        return "\n\n".join(result for result in results if result)
     for event in reversed(events):
         if event.get("type") == "assistant":
             texts = [b.get("text", "") for b in event["message"].get("content", []) if b.get("type") == "text"]
@@ -476,14 +477,16 @@ def final_message(events):
 
 
 def usage(events):
-    result = next((e for e in reversed(events) if e.get("type") == "result"), {})
-    tokens = result.get("usage", {}) or {}
-    return {"turns": result.get("num_turns"), "cost_usd": result.get("total_cost_usd"),
-            "duration_s": round((result.get("duration_ms") or 0) / 1000, 1),
-            "output_tokens": tokens.get("output_tokens"),
-            "input_tokens": sum(tokens.get(k) or 0 for k in ("input_tokens", "cache_read_input_tokens",
-                                                             "cache_creation_input_tokens")),
-            "subtype": result.get("subtype")}
+    """Turns, duration, and tokens are per result segment; total_cost_usd is cumulative."""
+    results = [e for e in events if e.get("type") == "result"]
+    tokens = [r.get("usage") or {} for r in results]
+    return {"turns": sum(r.get("num_turns") or 0 for r in results) if results else None,
+            "cost_usd": max((r.get("total_cost_usd") or 0 for r in results), default=None),
+            "duration_s": round(sum(r.get("duration_ms") or 0 for r in results) / 1000, 1),
+            "output_tokens": sum(t.get("output_tokens") or 0 for t in tokens),
+            "input_tokens": sum(t.get(k) or 0 for t in tokens for k in ("input_tokens", "cache_read_input_tokens",
+                                                                        "cache_creation_input_tokens")),
+            "segments": len(results), "subtype": results[-1].get("subtype") if results else None}
 
 
 # Judge ------------------------------------------------------------------------

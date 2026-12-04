@@ -172,3 +172,21 @@ def test_scope_and_test_file_rules():
     assert not harness.in_scope(".artifacts/out.txt", "tally") and not harness.in_scope("AGENTS.md", "tally")
     assert harness.is_test_file("tests/test_durations.py") and harness.is_test_file("pkg/foo_test.py")
     assert not harness.is_test_file("tests/fakes.py")
+
+
+def test_usage_and_report_span_background_segments():
+    events = [
+        {"type": "result", "num_turns": 14, "duration_ms": 600000, "total_cost_usd": 0.14, "result": "PR opened.",
+         "usage": {"output_tokens": 2000, "input_tokens": 10}},
+        {"type": "result", "num_turns": 2, "duration_ms": 10000, "total_cost_usd": 0.15, "result": "Review timed out.",
+         "usage": {"output_tokens": 500, "input_tokens": 5}},
+    ]
+    assert harness.usage(events)["turns"] == 16 and harness.usage(events)["cost_usd"] == 0.15
+    assert harness.usage(events)["output_tokens"] == 2500 and harness.usage(events)["segments"] == 2
+    assert harness.final_message(events) == "PR opened.\n\nReview timed out."
+
+
+def test_audit_ignores_directory_listings():
+    events = [{"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "name": "Bash", "input": {"command": "ls .claude/skills/unslop/scripts/ && cat x"}}]}}]
+    assert harness.audit_transcript(events)["opened"] == []

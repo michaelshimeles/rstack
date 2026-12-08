@@ -121,3 +121,11 @@ Extraction? → Name its concrete benefit before adding another layer
 ```
 
 Keep responsibilities clear, dependencies explicit, and side effects visible.
+
+## Next step
+
+Run the project's relevant checks after each extraction. If a check fails,
+stop and fix it before you migrate the next caller. Then prove the change: use
+`/evidence-driven-testing` for changed runtime behavior. Do not start the Ship
+step of AGENTS.md until the checks pass and the
+[Done](../AGENTS.md#done) list's evidence items hold.

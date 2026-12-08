@@ -25,14 +25,16 @@ this repo and can be copied into other repos with their checks and conventions.
 3. **Prove.** Run relevant checks. Use `/evidence-driven-testing` for changed
    runtime behavior: record the failure before fixing it and the success
    afterward. For documentation, inspect the changed instructions and verify
-   runnable examples and links as applicable.
+   runnable examples and links as applicable. Fix each failed check before
+   you continue. The [Done](#done) list collects every pass condition.
 4. **Ship.** Open the PR with evidence appropriate to the change. Use
    `/before-and-after` when screenshots help; use output pairs for CLI changes.
    Run `/greploop` for code or executable workflow changes, or when requested.
    Aim for **5/5 with zero unresolved actionable Greptile findings** on the
    current commit. Stop at the configured iteration cap, a review timeout, or
    an unavailable integration and report the actual score and remaining work.
-   Do not claim success or raise the cap automatically. Present the PR URL.
+   Do not claim success or raise the cap automatically. Present the PR URL
+   after you check the [Done](#done) list.
 
 Ship-beat notes:
 
@@ -87,10 +89,37 @@ wrote or changed, not to prose you didn't touch.
    work. Run the title and body through `/unslop` before posting.
 7. Run `/greploop` when applicable, with the success and stopping conditions
    above. `/greploop-apps` selects the alternate trigger in that same workflow.
-8. End by presenting the PR URL.
+8. End by presenting the PR URL, after every applicable item in
+   [Done](#done) holds.
 
 Do not merge the PR unless explicitly instructed. Keep the worktree until
 the PR is merged or closed.
+
+## Done
+
+A task that ships is done only when every applicable item is true. If an item
+fails, fix it and check again. Do not claim success before then.
+
+- [ ] Changes stay limited to the assigned task, on your own branch, not `main`.
+- [ ] The applicable checks in "Checks in this repo" pass, and pass again after
+      the rebase onto the latest `origin/main`.
+- [ ] Changed runtime behavior has evidence: the failure recorded before the
+      fix and the success after it. Documentation changes have content-check
+      results: changed instructions inspected, runnable examples and links
+      verified.
+- [ ] Evidence is assembled into before/after pairs (`/before-and-after`
+      screenshots, or output pairs for CLI changes) or content-check results.
+- [ ] The PR body explains what changed, how it was tested (every claim backed
+      by evidence), before/after proof, and any risks or follow-up work.
+- [ ] `/unslop` ran over the text you wrote for people: commit messages, the PR
+      title and body, doc edits, code comments, and the closing reply.
+- [ ] For code or executable workflow changes, or when requested, `/greploop`
+      reached 5/5 with zero unresolved actionable Greptile findings on the
+      current commit. Or it stopped at the iteration cap, a review timeout, or
+      an unavailable integration, and you reported the actual score and the
+      remaining work without raising the cap.
+- [ ] The PR is not merged unless someone explicitly asked for it.
+- [ ] The closing reply presents the PR URL.
 
 ## Checks in this repo
 

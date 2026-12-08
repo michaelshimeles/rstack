@@ -315,3 +315,12 @@ swap the recorder for scripted capture:
   replaces them.
 - Hand before/after media pairs to a before/after tool for the PR embed
   (e.g. `before-and-after before.png after.png --markdown`).
+
+## Next step
+
+If an assertion fails or a repo check fails, stop. Fix the cause, then record
+again and show the old failure next to the new success. Move to the Ship step
+of AGENTS.md only when every assertion is `passed` (or `untested` with a
+reason) and the checks pass: use `/before-and-after` when screenshots help,
+then `/greploop` for code or executable workflow changes. Check the
+[Done](../AGENTS.md#done) list in AGENTS.md before you present the PR URL.

@@ -71,3 +71,11 @@ prefix alone. Otherwise follow all steps.
 
   `-D` is expected: after a squash- or rebase-merge, `-d` refuses even
   though the work is merged.
+
+## Next step
+
+Do not edit files until step 5 prints your new branch. If a step fails, stop
+and fix it first. Then follow the AGENTS.md workflow: use `/code-structure`
+when the task extracts shared operations or chooses boundaries, then prove the
+change, with `/evidence-driven-testing` for changed runtime behavior. The
+[Done](../AGENTS.md#done) list in AGENTS.md says when the task is finished.

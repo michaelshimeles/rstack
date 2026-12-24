@@ -21,13 +21,15 @@ prefix alone. Otherwise follow all steps.
 
 1. **Sync**: `git fetch origin`.
 
-2. **Scope check**: run `gh pr list` and skim the open PRs' changed files
-   (`gh pr diff <n> --name-only`). For shared files, read the overlapping
-   diffs. Independent edits may proceed in your own worktree. Ask for direction
-   only when the changes conflict in behavior, require another task's unfinished
-   work, or ownership is unclear. Check shared checkouts for uncommitted work
-   without changing it. On another hosting platform, use its equivalent PR/MR
-   tools; if unavailable, report the scope-check limitation and still isolate.
+2. **Scope check**: run `gh pr list` and skim the open PRs' changed files (`gh
+   pr diff <n> --name-only`). For shared files, read the overlapping diffs.
+   Independent edits may proceed in your own worktree. Ask for direction only
+   when the changes conflict in behavior or require someone else's unfinished
+   work. If one of the user's own open PRs already covers this task, see
+   [below](#before-you-touch-an-existing-prs-branch). Check shared checkouts
+   for uncommitted work without changing it. On another hosting platform, use
+   its equivalent PR/MR tools; if unavailable, report the scope-check
+   limitation and still isolate.
 
 3. **Name the task**: lowercase-with-hyphens plus a short unique suffix,
    e.g. `user-auth-0816a`. If `git worktree add` fails because the name
@@ -56,17 +58,54 @@ prefix alone. Otherwise follow all steps.
    worktree when needed for the task's checks. Documentation-only work does
    not require installing an unrelated application toolchain.
 
+## Before you touch an existing PR's branch
+
+Run the bundled script first:
+
+```bash
+# an open PR that seems to cover the request
+python3 <skill-dir>/scripts/check_pr.py <number or branch>
+# the user named this PR ("run greploop on #23")
+python3 <skill-dir>/scripts/check_pr.py --named <number or branch>
+# a PR you opened or took over in this task, before you add more to it;
+# run it from the worktree you did that in
+python3 <skill-dir>/scripts/check_pr.py --mine <number or branch>
+```
+
+Neither flag is a way past `leave_alone`.
+
+Follow its verdict, not your own reading of the situation:
+
+- `take_over`: it is the user's own PR and nobody is on it, so that PR is the
+  task. Read the open review comments, fix them, push to the same branch and run
+  `/greploop`. Do not open a second PR and do not stop to ask. Tell the user you
+  picked up their PR.
+- `continue`: the PR is still open, so add the new work to it.
+- `update_first`: someone pushed to your PR. Bring their commits in before you
+  add yours.
+- `leave_alone`: change nothing. Tell the user the PR exists and what the script
+  found.
+- `new_branch`: it was merged or closed. Go back to step 1 and start from
+  `origin/main`, because commits pushed there never reach `main`.
+
+A worktree is yours only if you created it or the session started in it. Going
+into another one to look around does not make it yours, even if the session's
+working directory now points there.
+
 ## Remember
 
 - Worktrees do **not** isolate dev-server ports or shared databases.
   Tracked dependency lockfiles are separate in each worktree. Confirm a port answers
   *your* process (`lsof -i :<port>`) before trusting what it serves, and
   resolve lockfile conflicts by regenerating, never by hand-merging.
-- Keep the worktree until the PR is merged or closed. Cleanup after merge:
+- Keep the worktree until the PR is merged or closed. When you learn it was
+  merged, clean up without being asked:
 
   ```bash
   git worktree remove <worktrees-dir>/<task-name>
   git branch -D <branch-prefix>/<task-name>
+  git push origin --delete <branch-prefix>/<task-name>
+  git fetch --prune && git merge --ff-only origin/main   # in the main checkout
   ```
 
   `-D` is expected: after a squash- or rebase-merge, `-d` refuses even

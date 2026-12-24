@@ -36,6 +36,16 @@ A separate review cannot establish a markerless summary's revision or score.
 A fresh scored PR review can supply its own result. This also permits
 large-PR reviews that update a summary without creating a check run.
 
+`wait` ends in one of these states:
+
+| Status | Meaning | Do this |
+|---|---|---|
+| `review_ready` | a fresh score for the current head | read the findings |
+| `still_reviewing` | the time limit passed while the review was running | run the same `wait` again |
+| `blocked` | Greptile said it will not review, for example no credits | stop waiting, get another reviewer |
+| `error`, "review timed out" | no review started | wait once more, then treat Greptile as unable to review |
+| `error`, anything else | see the message | fix the cause |
+
 A fresh running check keeps the attempt pending. A cancelled, skipped, stale,
 or timed-out check stops it. On the default trigger, a fresh "Too many files
 changed" notice with no fresh scored review also stops it; start a new attempt

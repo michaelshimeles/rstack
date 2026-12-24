@@ -13,10 +13,23 @@ from pathlib import Path
 
 DEFAULT_BOTS = ("greptile-apps[bot]", "greptile-apps-staging[bot]")
 STUCK_CHECK_SECONDS = 1800
+# A blocked notice can appear moments before a real review starts, so it has to hold this long.
+BLOCKED_GRACE_SECONDS = 60
+BLOCKED_NOTICE = re.compile(r"\b(?:out of|no|insufficient) (?:\w+ )?credits\b|\bbilling\b|\btrial (?:has )?(?:ended|expired)\b", re.I)
 
 
 class ReviewError(RuntimeError):
-    pass
+    status = "error"
+
+
+class ReviewBlocked(ReviewError):
+    """Greptile said it will not review. Waiting or triggering again cannot help."""
+    status = "blocked"
+
+
+class StillReviewing(ReviewError):
+    """The time limit passed while a review was still running. The attempt is still good."""
+    status = "still_reviewing"
 
 
 def confidence(body):
@@ -62,11 +75,21 @@ def evaluate(attempt, current_head, checks, comments, reviews):
             continue
         fresh_checks.append(check)
 
+    # An account problem arrives as a completed, neutral check, so it does not look like a failure.
+    notices = [
+        " ".join(filter(None, ((check.get("output") or {}).get(key) for key in ("title", "summary"))))
+        for check in fresh_checks if check.get("status") == "completed"
+    ]
+    blocked = next((notice for notice in notices if BLOCKED_NOTICE.search(notice)), None)
+    running = any(check.get("status") != "completed" for check in fresh_checks)
+    if running:
+        blocked = None
+
     # More than one run can exist for the same commit; use the newest attempt.
     latest = max(fresh_checks, key=lambda item: (item["started_at"], item["id"]), default=None)
     if latest and latest.get("status") != "completed":
         return {"status": "pending", "reason": "fresh check is still running"}
-    if latest and latest.get("conclusion") in ("cancelled", "timed_out", "action_required", "skipped", "stale"):
+    if latest and not running and latest.get("conclusion") in ("cancelled", "timed_out", "action_required", "skipped", "stale"):
         raise ReviewError(f"fresh check did not finish a review: {latest['conclusion']}")
 
     bots = attempt["bots"]
@@ -109,7 +132,9 @@ def evaluate(attempt, current_head, checks, comments, reviews):
         # On the alternate route, an auto-review notice can precede the requested review.
         if skipped_notice and attempt.get("trigger") == "@greptile":
             raise ReviewError("Greptile skipped the review: too many files changed; start a new attempt with --trigger @greptile-apps")
-        return {"status": "pending", "reason": "no fresh scored review tied to the current head"}
+        if blocked:
+            return {"status": "blocked", "reason": blocked}
+        return {"status": "pending", "reason": "fresh check is still running" if running else "no fresh scored review tied to the current head"}
     updated, kind, result = max(candidates, key=lambda item: (item[0], item[2]["id"]))
     return {
         "status": "review_ready", "head": current_head,
@@ -198,6 +223,7 @@ def wait_for_review(github, attempt, timeout, interval, clock=time.monotonic, sl
     if attempt.get("status") != "triggered":
         raise ReviewError("attempt has no confirmed trigger; inspect the PR before retrying")
     deadline = clock() + timeout
+    blocked_since = None
     while True:
         head = github.head(attempt["repo"], attempt["pr"])
         if head != attempt["head"]:
@@ -206,8 +232,16 @@ def wait_for_review(github, attempt, timeout, interval, clock=time.monotonic, sl
         result = evaluate(attempt, github.head(attempt["repo"], attempt["pr"]), **snapshot)
         if result["status"] == "review_ready":
             return result
+        if result["status"] != "blocked":
+            blocked_since = None
+        elif blocked_since is None:
+            blocked_since = clock()
+        elif clock() - blocked_since >= BLOCKED_GRACE_SECONDS:
+            raise ReviewBlocked(f"Greptile will not review this PR: {result['reason']} Do not wait or trigger again; use another reviewer.")
         remaining = deadline - clock()
         if remaining <= 0:
+            if result["reason"] == "fresh check is still running":
+                raise StillReviewing(f"Greptile is still reviewing after {timeout}s. Run the same wait command again; this attempt is still valid.")
             raise ReviewError(f"review timed out: {result['reason']}")
         sleep(min(interval, remaining))
 
@@ -249,7 +283,7 @@ def main():
         print(json.dumps(result, indent=2))
         return 0
     except (ReviewError, OSError, ValueError, subprocess.TimeoutExpired) as error:
-        print(json.dumps({"status": "error", "message": str(error)}), file=sys.stderr)
+        print(json.dumps({"status": getattr(error, "status", "error"), "message": str(error)}), file=sys.stderr)
         return 1
 
 

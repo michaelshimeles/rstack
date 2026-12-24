@@ -72,11 +72,12 @@ reviews that produce no edits.
 
 ## When Greptile cannot review
 
-This means one of three things. Do not trigger it again after any of them.
+This means one of four things. Do not trigger it again after any of them.
 
 - It said so: out of credits, a billing problem, or not installed.
 - It never noticed the trigger: no reaction and no check after 3 minutes. The
   GitHub helper reports this as `no_response`. Elsewhere, look for yourself.
+- It noticed the trigger, but no review was running after two 10-minute waits.
 - One review has been running for 45 minutes.
 
 The PR still needs a reviewer who did not write it:

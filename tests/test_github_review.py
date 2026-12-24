@@ -415,6 +415,8 @@ def test_silence_after_the_trigger_ends_the_wait_early():
 @pytest.mark.parametrize("snapshot, reacted", [
     (polled(), True),
     (polled([check(id=9, started_at=AFTER, status="in_progress")]), False),
+    (polled([check(id=9, started_at=BEFORE, status="in_progress", conclusion=None)]), False),
+    (polled([check(id=9, started_at=None, status="queued", conclusion=None)]), False),
     (polled(comments=[{"id": 77, "user": {"login": BOT}, "updated_at": AFTER, "body": "Looking at it."}]), False),
 ])
 def test_any_sign_of_life_keeps_the_wait_going(snapshot, reacted):

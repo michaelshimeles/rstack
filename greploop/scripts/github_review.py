@@ -153,10 +153,12 @@ def evaluate(attempt, current_head, checks, comments, reviews):
 
 
 def answered(attempt, snapshot):
-    """Has Greptile started a check, or posted or edited anything, since the trigger?"""
+    """Is a Greptile check running, or has it started one or posted or edited anything since the trigger?"""
     since = attempt["triggered_at"]
     return any(
-        "greptile" in check.get("name", "").lower() and (check.get("started_at") or "") >= since for check in snapshot["checks"]
+        "greptile" in check.get("name", "").lower()
+        and (check.get("status") != "completed" or (check.get("started_at") or "") >= since)
+        for check in snapshot["checks"]
     ) or any(
         item.get("user", {}).get("login") in attempt["bots"] and (item.get("updated_at") or item.get("submitted_at") or "") > since
         for item in snapshot["comments"] + snapshot["reviews"]

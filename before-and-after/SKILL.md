@@ -29,7 +29,8 @@ allowed-tools:
 - Use `--full` unless user explicitly asks for full page / full scroll capture
 
 **DO:**
-- Use `--markdown` when user wants PR integration or markdown output
+- Put the images in the PR body whenever the change is visible, even if nobody
+  asked for screenshots
 - Use `--mobile` / `--tablet` if user mentions phone, mobile, tablet, responsive, etc.
 - Reuse before captures, baseline URLs, and revision information already
   established in the task. Confirm that they show the relevant behavior and
@@ -45,10 +46,19 @@ allowed-tools:
 2. For remote URLs, check access when needed. A 401/403 indicates protection.
    Existing image pairs do not require a URL or deployment access check.
 3. Capture missing images with `before-and-after "<before-url>" "<after-url>"`.
-4. When the task calls for uploaded evidence or PR markdown, run
-   `before-and-after before.png after.png --markdown` once. For local capture
-   requests, deliver the files without uploading them.
-5. Append the markdown to the PR when PR integration is part of the task.
+4. When the images go in a PR, upload them with the bundled script and paste
+   the table it prints into the PR body:
+
+   ```bash
+   <skill-dir>/scripts/upload-and-copy.sh before.png after.png --markdown
+   ```
+
+   It uploads through your own image host and checks that both URLs load. Do
+   not use the CLI's own `--markdown`: its default host, 0x0.st, has refused
+   uploads since September 2026. For local capture requests, deliver the files
+   without uploading them.
+5. A visible change is not ready for review until its PR shows both images. If
+   the upload fails, say so in the reply and keep the files.
 
 Resolve bundled script paths relative to this skill's directory, not the
 project working directory. Reuse earlier evidence instead of recapturing it.
@@ -70,9 +80,6 @@ before-and-after url1 url2 --mobile    # 375x812
 before-and-after url1 url2 --tablet    # 768x1024
 before-and-after url1 url2 --full      # full scroll
 
-# From existing images
-before-and-after before.png after.png --markdown
-
 # Via npx (use full package name!)
 npx @vercel/before-and-after url1 url2
 ```
@@ -85,15 +92,14 @@ npx @vercel/before-and-after url1 url2
 | `-f, --full` | Full scrollable page |
 | `-s, --selector` | CSS selector to capture |
 | `-o, --output` | Output directory (default: ~/Downloads) |
-| `--markdown` | Upload images & output markdown table |
-| `--upload-url <url>` | Custom upload endpoint (default: 0x0.st) |
 
 ## Image Upload
 
-```bash
-# Default (0x0.st - no signup needed)
-./scripts/upload-and-copy.sh before.png after.png --markdown
-```
+`scripts/upload-and-copy.sh` picks the uploader in this order:
+
+1. `IMAGE_ADAPTER=blob`, if you set it. It needs `BLOB_UPLOAD_URL`.
+2. `IMAGE_UPLOAD_COMMAND`: any command that takes one file and prints its URL.
+3. `boring-upload`, if it is installed.
 
 ## Vercel Deployment Protection
 

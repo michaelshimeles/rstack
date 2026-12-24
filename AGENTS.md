@@ -38,13 +38,13 @@ this repo and can be copied into other repos with their checks and conventions.
 
 Ship-beat notes:
 
-- `/before-and-after` drives the `@vercel/before-and-after` CLI. `--markdown`
-  uploads the pair and prints a PR-ready table; it also accepts existing
-  PNGs, so evidence gathered while developing can be reused as-is.
+- `/before-and-after` captures the pair, uploads it and prints a PR-ready
+  table. It also accepts existing PNGs, so evidence gathered while developing
+  can be reused as-is.
 - In containers/VMs where Chrome fails with "No usable sandbox", set
   `AGENT_BROWSER_ARGS="--no-sandbox"` for the capture command.
-- The default upload host (0x0.st) is public — fine for ordinary UI shots;
-  pass `--upload-url` for anything sensitive.
+- Images a PR links to are public. That is fine for ordinary UI shots. Do not
+  upload anything that shows secrets or customer data.
 
 ## Writing for humans
 
@@ -109,6 +109,7 @@ fails, fix it and check again. Do not claim success before then.
       verified.
 - [ ] Evidence is assembled into before/after pairs (`/before-and-after`
       screenshots, or output pairs for CLI changes) or content-check results.
+      For a visible change, the images are in the PR body and their URLs load.
 - [ ] The PR body explains what changed, how it was tested (every claim backed
       by evidence), before/after proof, and any risks or follow-up work.
 - [ ] `/unslop` ran over the text you wrote for people: commit messages, the PR

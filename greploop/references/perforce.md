@@ -9,7 +9,8 @@ Run relevant checks before updating the requested shelf with `p4 shelve -f -c CL
 
 Use the site's configured Greptile or Swarm integration to trigger review.
 Record the shelf revision or content digest, trigger time, and review attempt
-identifier. Poll that attempt with a 10-minute deadline and check the shelf
+identifier. Poll that attempt within the time limits in the
+[shared workflow](../SKILL.md#when-greptile-cannot-review) and check the shelf
 identity again before accepting feedback. A changelist number alone does not
 identify a shelf revision. Do not reuse an older score after re-shelving.
 

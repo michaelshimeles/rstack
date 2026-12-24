@@ -302,3 +302,133 @@ def test_api_errors_are_reported_instead_of_treated_as_missing_reviews(monkeypat
     monkeypatch.setattr(subprocess, "run", lambda *a, **kw: subprocess.CompletedProcess(a, 1, "", "HTTP 403"))
     with pytest.raises(REVIEW.ReviewError, match="HTTP 403"):
         REVIEW.GitHub().snapshot("owner/repo", 123, HEAD)
+
+
+# Copied from a real check run on 2026-12-02. It completes as "neutral", so nothing about it looks like a failure.
+CREDITS = {
+    "id": 143238809756, "name": "Greptile TREX", "head_sha": HEAD, "status": "completed", "conclusion": "neutral", "started_at": AFTER,
+    "output": {"title": "TREX paused", "summary": "Your organization has run out of review credits. Add credits in billing settings to resume TREX."},
+}
+
+
+class PollingGitHub:
+    """Serves one snapshot per poll and repeats the last one."""
+
+    def __init__(self, *snapshots, reacted=True):
+        self.snapshots, self.polls, self.reaction = snapshots, 0, reacted
+
+    def reacted(self, repo, comment_id):
+        return self.reaction
+
+    def head(self, repo, pr):
+        return HEAD
+
+    def snapshot(self, repo, pr, head):
+        self.polls += 1
+        return self.snapshots[min(self.polls, len(self.snapshots)) - 1]
+
+
+def poll(github, timeout=600):
+    now = [0.0]
+    try:
+        return REVIEW.wait_for_review(github, attempt(trigger_id=99), timeout, 10, clock=lambda: now[0], sleep=lambda s: now.__setitem__(0, now[0] + s)), now[0]
+    except REVIEW.ReviewError as error:
+        return error, now[0]
+
+
+def polled(checks=(), comments=(), reviews=()):
+    return {"checks": list(checks), "comments": list(comments), "reviews": list(reviews)}
+
+
+def test_out_of_credits_is_reported_as_blocked():
+    result = evaluate(checks=[CREDITS])
+    assert result["status"] == "blocked"
+    assert "run out of review credits" in result["reason"]
+
+
+def test_waiting_stops_early_when_the_organization_is_out_of_credits():
+    error, waited = poll(PollingGitHub(polled([CREDITS])))
+    assert isinstance(error, REVIEW.ReviewBlocked)
+    assert "run out of review credits" in str(error)
+    assert waited <= 90
+
+
+def test_a_review_that_lands_after_the_notice_still_counts():
+    fresh = polled([CREDITS, check(id=9, started_at=AFTER)], [summary(score=4)])
+    result, _ = poll(PollingGitHub(polled([CREDITS]), polled([CREDITS]), fresh))
+    assert result["score"] == 4
+
+
+def test_a_running_review_outranks_the_notice():
+    assert evaluate(checks=[check(id=9, started_at=AFTER, status="in_progress"), CREDITS])["status"] == "pending"
+
+
+def test_an_old_notice_from_before_the_trigger_is_ignored():
+    assert evaluate(checks=[{**CREDITS, "started_at": BEFORE}])["status"] == "pending"
+
+
+def test_a_timeout_says_whether_the_review_is_still_running():
+    error, _ = poll(PollingGitHub(polled([check(id=9, started_at=AFTER, status="in_progress")])), timeout=30)
+    assert isinstance(error, REVIEW.StillReviewing)
+    assert "same wait command" in str(error)
+    error, _ = poll(PollingGitHub(polled()), timeout=30)
+    assert not isinstance(error, REVIEW.StillReviewing)
+
+
+def test_the_notice_has_to_hold_without_a_break():
+    blocked, quiet = polled([CREDITS]), polled()
+    error, waited = poll(PollingGitHub(*[blocked] * 5, quiet, *[blocked] * 5, quiet), timeout=300)
+    assert not isinstance(error, REVIEW.ReviewBlocked)
+    assert waited >= 300
+
+
+def test_a_newer_finished_check_does_not_hide_a_running_review():
+    running = check(id=9, started_at=AFTER, status="in_progress")
+    newer = {**CREDITS, "started_at": "2026-09-06T10:03:00Z"}
+    error, _ = poll(PollingGitHub(polled([running, newer])), timeout=30)
+    assert isinstance(error, REVIEW.StillReviewing)
+
+
+def test_a_newer_cancelled_check_does_not_end_a_running_review():
+    running = check(id=9, started_at=AFTER, status="in_progress", conclusion=None)
+    newer = check(id=10, started_at="2026-09-06T10:03:00Z", conclusion="cancelled")
+    assert evaluate(checks=[running, newer])["status"] == "pending"
+
+
+@pytest.mark.parametrize("text", ["No review credits left.", "Billing issue: update your payment method.", "Your trial has expired."])
+def test_other_account_notices_are_blocked_too(text):
+    assert evaluate(checks=[{**CREDITS, "output": {"title": "Paused", "summary": text}}])["status"] == "blocked"
+
+
+def test_an_ordinary_finished_check_is_not_an_account_notice():
+    done = {**CREDITS, "output": {"title": "Review complete", "summary": "Tested 3 flows, found no issues."}}
+    assert evaluate(checks=[done])["status"] == "pending"
+
+
+def test_silence_after_the_trigger_ends_the_wait_early():
+    error, waited = poll(PollingGitHub(polled(), reacted=False))
+    assert isinstance(error, REVIEW.ReviewBlocked)
+    assert error.status == "no_response"
+    assert 180 <= waited <= 200
+
+
+@pytest.mark.parametrize("snapshot, reacted", [
+    (polled(), True),
+    (polled([check(id=9, started_at=AFTER, status="in_progress")]), False),
+    (polled([check(id=9, started_at=BEFORE, status="in_progress", conclusion=None)]), False),
+    (polled([check(id=9, started_at=None, status="queued", conclusion=None)]), False),
+    (polled(comments=[{"id": 77, "user": {"login": BOT}, "updated_at": AFTER, "body": "Looking at it."}]), False),
+])
+def test_any_sign_of_life_keeps_the_wait_going(snapshot, reacted):
+    error, waited = poll(PollingGitHub(snapshot, reacted=reacted))
+    assert getattr(error, "status", "error") != "no_response"
+    assert waited >= 600
+
+
+def test_a_failed_reaction_lookup_is_not_silence():
+    github = PollingGitHub(polled(), reacted=False)
+    def broken(repo, comment_id):
+        raise REVIEW.ReviewError("HTTP 502")
+    github.reacted = broken
+    error, waited = poll(github)
+    assert getattr(error, "status", "error") != "no_response"

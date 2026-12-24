@@ -27,14 +27,22 @@ this repo and can be copied into other repos with their checks and conventions.
    afterward. For documentation, inspect the changed instructions and verify
    runnable examples and links as applicable. Fix each failed check before
    you continue. The [Done](#done) list collects every pass condition.
-4. **Ship.** Open the PR with evidence appropriate to the change. Use
-   `/before-and-after` when screenshots help; use output pairs for CLI changes.
-   Run `/greploop` for code or executable workflow changes, or when requested.
-   Aim for **5/5 with zero unresolved actionable Greptile findings** on the
-   current commit. Stop at the configured iteration cap, a review timeout, or
-   an unavailable integration and report the actual score and remaining work.
-   Do not claim success or raise the cap automatically. Present the PR URL
-   after you check the [Done](#done) list.
+4. **Ship.** Keep each PR under 1,000 changed lines, not counting lockfiles
+   and generated files. Split anything bigger into PRs that each make sense
+   alone before you open the first one, because large PRs get shallow reviews
+   and low scores. A PR that changes what people see has before and after
+   images in its body: use `/before-and-after`. Use output pairs for CLI
+   changes. Run `/greploop` for code or executable workflow changes, or when
+   requested. Aim for **5/5 with zero unresolved actionable Greptile findings**
+   on the current commit. Slow is not unavailable: keep waiting while a review
+   is running. When Greptile cannot review at all, `/greploop` says how to get
+   an independent review instead. Report the actual score and remaining work.
+   Do not claim success or raise the iteration cap automatically.
+5. **Hand over.** The closing reply gives the PR URL and says what the user
+   cannot see: whether the change is live, what merging will do, and what is
+   left after the merge (release, deploy, restart) and who does it. When the
+   user says they merged, confirm it, delete that worktree and its branches,
+   update `main`, and then do or offer the next step.
 
 Ship-beat notes:
 
@@ -45,6 +53,27 @@ Ship-beat notes:
   `AGENT_BROWSER_ARGS="--no-sandbox"` for the capture command.
 - The default upload host (0x0.st) is public — fine for ordinary UI shots;
   pass `--upload-url` for anything sensitive.
+
+## Replies
+
+This covers every message the user reads: closing replies, status updates and
+answers to questions. They did not watch the work, they have several projects
+going, and they are often on a phone.
+
+- **Swap out inside names.** Before you send, look at each name that came from
+  the code, docs or notes and not from the user: servers, queues, flags, modes,
+  protocols. Say what the thing does for them ("the job that sends the
+  invoices"), or explain the name where it first appears. If it does not affect
+  them, leave it out.
+- **Give every question this shape**, including "can I merge this?":
+
+  > **Can I move the photos to the new server?** If yes, the gallery is down for
+  > ten minutes tonight and loads faster after that. If no, it stays slow. I'd
+  > do it tonight.
+
+  "If yes" and "if no" say what they would see, pay or lose. "It improves the
+  queue" is about the code, so work out what that does for them. When they
+  would not notice either way, say that and give your pick.
 
 ## Writing for humans
 
@@ -59,13 +88,20 @@ wrote or changed, not to prose you didn't touch.
 
 - Never commit directly to `main`.
 - One worktree and one branch per task and per agent — never reuse or modify
-  another agent's worktree, branch, or uncommitted work.
+  another agent's worktree, branch, or uncommitted work. The one exception is
+  the user's own idle PR, described below.
 - **Scope check** before starting: skim open PRs' changed files
   (`gh pr list`, `gh pr diff <n> --name-only`) and look for uncommitted work
   in shared checkouts. Inspect overlapping diffs: independent edits to the same
   file may proceed in your own worktree. Ask only when changes conflict in
-  behavior, depend on unfinished work, or ownership is unclear. Do not modify
-  another task's checkout.
+  behavior or depend on someone else's unfinished work. Do not modify another
+  task's checkout.
+- **An open PR may already cover the request, or your earlier PR may be merged.**
+  Before you touch an existing PR's branch, run `check_pr.py` from
+  `/new-feature` and follow its verdict: finish the user's own idle PR without
+  asking, leave a PR alone when someone is on it, or start a new branch when it
+  was merged. Pass `--mine` for a PR you opened or took over in this task, and
+  `--named` for one the user told you to work on.
 - Never force-push to `main` — and never plain `--force` anywhere; only
   `--force-with-lease`, only on your own task branch.
 - Resolve lockfile conflicts by regenerating, never by hand-merging.
@@ -114,12 +150,13 @@ fails, fix it and check again. Do not claim success before then.
 - [ ] `/unslop` ran over the text you wrote for people: commit messages, the PR
       title and body, doc edits, code comments, and the closing reply.
 - [ ] For code or executable workflow changes, or when requested, `/greploop`
-      reached 5/5 with zero unresolved actionable Greptile findings on the
-      current commit. Or it stopped at the iteration cap, a review timeout, or
-      an unavailable integration, and you reported the actual score and the
-      remaining work without raising the cap.
+      reached 5/5 on the current commit with every comment fixed or answered.
+      Or Greptile could not review, someone other than the author did, and the
+      reply says so. Or the loop hit its cap, and you reported the actual score
+      and the remaining work.
 - [ ] The PR is not merged unless someone explicitly asked for it.
-- [ ] The closing reply presents the PR URL.
+- [ ] The closing reply presents the PR URL, says whether the change is live and
+      names what happens after the merge.
 
 ## Checks in this repo
 

@@ -22,7 +22,8 @@ argument that preserves the text.
 
 ## Wait for feedback
 
-Poll notes at 10-second intervals, with a 10-minute deadline. Paginate until a
+Poll notes at 10-second intervals, within the time limits in the
+[shared workflow](../SKILL.md#when-greptile-cannot-review). Paginate until a
 page contains fewer than 100 notes. Read the current SHA before and after each
 poll. Stop if it changed. Only accept a new or changed bot summary updated
 strictly after the trigger and explicitly associated with that SHA by the

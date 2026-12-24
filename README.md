@@ -14,10 +14,10 @@ To edit the diagram, open [`docs/assets/workflow.excalidraw`](docs/assets/workfl
 
 [`AGENTS.md`](AGENTS.md) picks the steps that fit each task. Read-only reviews and investigations skip all of them. Small documentation edits get an isolated branch and content checks, with no runtime evidence or bot review.
 
-1. **Isolate.** `/new-feature` puts the edit in its own Git worktree and branch from `origin/main`, after checking open PRs for overlap. Nothing gets built on `main`.
+1. **Isolate.** `/new-feature` puts the edit in its own Git worktree and branch from `origin/main`, after checking open PRs for overlap. `check_pr.py` decides whether an existing PR can be finished, must be left alone, or needs a new branch. Nothing gets built on `main`.
 2. **Build.** `/code-structure` applies when extracting shared operations or choosing boundaries. The project's existing architecture wins. The service layer pattern is the default only when there is none.
 3. **Prove.** Run the relevant checks. `/evidence-driven-testing` records the failure before the fix and the success after it, for any change in runtime behavior.
-4. **Ship.** Open the PR with evidence that fits the change. `/before-and-after` adds a screenshot table when visuals help. `/greploop` runs Greptile review cycles for code and executable workflow changes until the current commit scores 5/5 with no unresolved actionable findings, or until it hits the iteration cap, a timeout, or a missing integration. It then reports the real score.
+4. **Ship.** Open the PR with evidence that fits the change. `/before-and-after` adds a screenshot table when visuals help. `/greploop` runs Greptile review cycles for code and executable workflow changes until the current commit scores 5/5 with no unresolved actionable findings, or until it hits the iteration cap. If Greptile can't review, for example because it is out of credits, a separate reviewer does. The reply reports the real score, says whether the change is live, and names what happens after the merge.
 
 `/unslop` runs over anything a person will read along the way: commit messages, the PR title and body, docs, and code comments.
 
@@ -82,7 +82,7 @@ Once installed, agents pick skills by their descriptions. In Claude Code you can
 
 ```
 AGENTS.md                    workflow and multi-agent rules
-new-feature/                 SKILL.md
+new-feature/                 SKILL.md, scripts/check_pr.py
 code-structure/              SKILL.md
 evidence-driven-testing/     SKILL.md, scripts/evidence.py, scripts/run-playwright.sh, scripts/playwright/
 before-and-after/            SKILL.md, scripts/upload-and-copy.sh, scripts/adapters/, LICENSE

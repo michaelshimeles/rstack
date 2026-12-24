@@ -75,7 +75,8 @@ reviews that produce no edits.
 This means one of three things. Do not trigger it again after any of them.
 
 - It said so: out of credits, a billing problem, or not installed.
-- Nothing started: two 10-minute waits in a row found no review running.
+- It never noticed the trigger: no reaction and no check after 3 minutes. The
+  GitHub helper reports this as `no_response`. Elsewhere, look for yourself.
 - One review has been running for 45 minutes.
 
 The PR still needs a reviewer who did not write it:

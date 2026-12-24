@@ -15,6 +15,8 @@ DEFAULT_BOTS = ("greptile-apps[bot]", "greptile-apps-staging[bot]")
 STUCK_CHECK_SECONDS = 1800
 # A blocked notice can appear moments before a real review starts, so it has to hold this long.
 BLOCKED_GRACE_SECONDS = 60
+# A working Greptile reacts to the trigger or starts a check within seconds. Out of credits, it often does nothing at all.
+SILENCE_SECONDS = 180
 BLOCKED_NOTICE = re.compile(r"\b(?:out of|no|insufficient) (?:\w+ )?credits\b|\bbilling\b|\btrial (?:has )?(?:ended|expired)\b", re.I)
 
 
@@ -25,6 +27,11 @@ class ReviewError(RuntimeError):
 class ReviewBlocked(ReviewError):
     """Greptile said it will not review. Waiting or triggering again cannot help."""
     status = "blocked"
+
+
+class NoResponse(ReviewBlocked):
+    """Greptile never noticed the trigger."""
+    status = "no_response"
 
 
 class StillReviewing(ReviewError):
@@ -145,6 +152,17 @@ def evaluate(attempt, current_head, checks, comments, reviews):
     }
 
 
+def answered(attempt, snapshot):
+    """Has Greptile started a check, or posted or edited anything, since the trigger?"""
+    since = attempt["triggered_at"]
+    return any(
+        "greptile" in check.get("name", "").lower() and (check.get("started_at") or "") >= since for check in snapshot["checks"]
+    ) or any(
+        item.get("user", {}).get("login") in attempt["bots"] and (item.get("updated_at") or item.get("submitted_at") or "") > since
+        for item in snapshot["comments"] + snapshot["reviews"]
+    )
+
+
 class GitHub:
     def command(self, *args):
         result = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=30)
@@ -158,6 +176,10 @@ class GitHub:
 
     def head(self, repo, pr):
         return self.command("api", f"repos/{repo}/pulls/{pr}")["head"]["sha"]
+
+    def reacted(self, repo, comment_id):
+        reactions = self.command("api", f"repos/{repo}/issues/comments/{comment_id}").get("reactions") or {}
+        return bool(reactions.get("total_count"))
 
     def snapshot(self, repo, pr, head):
         return {
@@ -222,8 +244,10 @@ def start(github, repo, pr, trigger, output, bots, stuck_after=STUCK_CHECK_SECON
 def wait_for_review(github, attempt, timeout, interval, clock=time.monotonic, sleep=time.sleep):
     if attempt.get("status") != "triggered":
         raise ReviewError("attempt has no confirmed trigger; inspect the PR before retrying")
-    deadline = clock() + timeout
+    started = clock()
+    deadline = started + timeout
     blocked_since = None
+    alive = "trigger_id" not in attempt
     while True:
         head = github.head(attempt["repo"], attempt["pr"])
         if head != attempt["head"]:
@@ -232,6 +256,16 @@ def wait_for_review(github, attempt, timeout, interval, clock=time.monotonic, sl
         result = evaluate(attempt, github.head(attempt["repo"], attempt["pr"]), **snapshot)
         if result["status"] == "review_ready":
             return result
+        alive = alive or answered(attempt, snapshot)
+        if not alive and clock() - started >= SILENCE_SECONDS:
+            try:
+                alive = github.reacted(attempt["repo"], attempt["trigger_id"])
+            except (ReviewError, subprocess.TimeoutExpired):
+                alive = True  # a failed lookup says nothing about Greptile
+            if not alive:
+                raise NoResponse(
+                    f"Greptile has not reacted to the trigger after {SILENCE_SECONDS // 60} minutes, and it normally does within seconds. "
+                    "It is probably out of credits or not installed. Do not wait or trigger again; use another reviewer.")
         if result["status"] != "blocked":
             blocked_since = None
         elif blocked_since is None:

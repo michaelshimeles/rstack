@@ -43,7 +43,8 @@ large-PR reviews that update a summary without creating a check run.
 | `review_ready` | a fresh score for the current head | read the findings |
 | `still_reviewing` | the time limit passed while the review was running | run the same `wait` again |
 | `blocked` | Greptile said it will not review, for example no credits | stop waiting, get another reviewer |
-| `error`, "review timed out" | no review started | wait once more, then treat Greptile as unable to review |
+| `no_response` | Greptile did not notice the trigger, often because it is out of credits | stop waiting, get another reviewer |
+| `error`, "review timed out" | Greptile noticed the trigger but no review is running | wait once more, then treat Greptile as unable to review |
 | `error`, anything else | see the message | fix the cause |
 
 A fresh running check keeps the attempt pending. A cancelled, skipped, stale,

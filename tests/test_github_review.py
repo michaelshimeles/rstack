@@ -314,8 +314,11 @@ CREDITS = {
 class PollingGitHub:
     """Serves one snapshot per poll and repeats the last one."""
 
-    def __init__(self, *snapshots):
-        self.snapshots, self.polls = snapshots, 0
+    def __init__(self, *snapshots, reacted=True):
+        self.snapshots, self.polls, self.reaction = snapshots, 0, reacted
+
+    def reacted(self, repo, comment_id):
+        return self.reaction
 
     def head(self, repo, pr):
         return HEAD
@@ -328,7 +331,7 @@ class PollingGitHub:
 def poll(github, timeout=600):
     now = [0.0]
     try:
-        return REVIEW.wait_for_review(github, attempt(), timeout, 10, clock=lambda: now[0], sleep=lambda s: now.__setitem__(0, now[0] + s)), now[0]
+        return REVIEW.wait_for_review(github, attempt(trigger_id=99), timeout, 10, clock=lambda: now[0], sleep=lambda s: now.__setitem__(0, now[0] + s)), now[0]
     except REVIEW.ReviewError as error:
         return error, now[0]
 
@@ -400,3 +403,30 @@ def test_other_account_notices_are_blocked_too(text):
 def test_an_ordinary_finished_check_is_not_an_account_notice():
     done = {**CREDITS, "output": {"title": "Review complete", "summary": "Tested 3 flows, found no issues."}}
     assert evaluate(checks=[done])["status"] == "pending"
+
+
+def test_silence_after_the_trigger_ends_the_wait_early():
+    error, waited = poll(PollingGitHub(polled(), reacted=False))
+    assert isinstance(error, REVIEW.ReviewBlocked)
+    assert error.status == "no_response"
+    assert 180 <= waited <= 200
+
+
+@pytest.mark.parametrize("snapshot, reacted", [
+    (polled(), True),
+    (polled([check(id=9, started_at=AFTER, status="in_progress")]), False),
+    (polled(comments=[{"id": 77, "user": {"login": BOT}, "updated_at": AFTER, "body": "Looking at it."}]), False),
+])
+def test_any_sign_of_life_keeps_the_wait_going(snapshot, reacted):
+    error, waited = poll(PollingGitHub(snapshot, reacted=reacted))
+    assert getattr(error, "status", "error") != "no_response"
+    assert waited >= 600
+
+
+def test_a_failed_reaction_lookup_is_not_silence():
+    github = PollingGitHub(polled(), reacted=False)
+    def broken(repo, comment_id):
+        raise REVIEW.ReviewError("HTTP 502")
+    github.reacted = broken
+    error, waited = poll(github)
+    assert getattr(error, "status", "error") != "no_response"

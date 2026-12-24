@@ -313,8 +313,8 @@ swap the recorder for scripted capture:
   `ps -p <pid> -o args=` to confirm it's yours.
 - Evidence complements the repo's checks (typecheck/build/tests); it never
   replaces them.
-- Hand before/after media pairs to a before/after tool for the PR embed
-  (e.g. `before-and-after before.png after.png --markdown`).
+- For the PR embed, upload before/after image pairs with the script from
+  `/before-and-after`.
 
 ## Next step
 

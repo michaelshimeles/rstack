@@ -4,7 +4,7 @@ rstack is [@michaelshimeles](https://github.com/michaelshimeles)'s agent develop
 
 [![skills.sh](https://skills.sh/b/michaelshimeles/rstack)](https://skills.sh/michaelshimeles/rstack)
 
-Use it if you want an agent to work in its own worktree, follow your project's architecture, prove each change with evidence, and stop only when Greptile rates the PR 5/5. Copy `AGENTS.md` into another repo and swap in that repo's checks.
+Use it if you want an agent to work in its own worktree, follow your project's architecture, and prove each change with evidence. Greptile review is there when you ask for it. Copy `AGENTS.md` into another repo and swap in that repo's checks.
 
 ## The workflow
 
@@ -13,7 +13,7 @@ Use it if you want an agent to work in its own worktree, follow your project's a
 1. **Isolate.** `/new-feature` puts the edit in its own Git worktree and branch from `origin/main`, after checking open PRs for overlap. Nothing gets built on `main`.
 2. **Build.** `/code-structure` applies when extracting shared operations or choosing boundaries. The project's existing architecture wins. The service layer pattern is the default only when there is none.
 3. **Prove.** Run the relevant checks. `/evidence-driven-testing` records the failure before the fix and the success after it, for any change in runtime behavior.
-4. **Ship.** Open the PR with evidence that fits the change. `/before-and-after` adds a screenshot table when visuals help. `/greploop` runs Greptile review cycles for code and executable workflow changes until the current commit scores 5/5 with no unresolved actionable findings, or until it hits the iteration cap, a timeout, or a missing integration. It then reports the real score.
+4. **Ship.** Open the PR with evidence that fits the change. `/before-and-after` adds a screenshot table when visuals help. If you ask for Greptile, `/greploop` runs review cycles until the current commit scores 5/5 with no unresolved actionable findings, or until it hits the iteration cap, a timeout, or a missing integration. It then reports the real score.
 
 `/unslop` runs over anything a person will read along the way: commit messages, the PR title and body, docs, and code comments.
 

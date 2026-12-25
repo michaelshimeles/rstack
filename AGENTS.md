@@ -26,8 +26,9 @@ this repo and can be copied into other repos with their checks and conventions.
    runnable examples and links as applicable.
 4. **Ship.** Open the PR with evidence appropriate to the change. Use
    `/before-and-after` when screenshots help; use output pairs for CLI changes.
-   Run `/greploop` for code or executable workflow changes, or when requested.
-   Aim for **5/5 with zero unresolved actionable Greptile findings** on the
+   Run `/greploop` only when the user or the task brief asks for Greptile.
+   Otherwise do not trigger a Greptile review or wait for one. When asked, aim
+   for **5/5 with zero unresolved actionable Greptile findings** on the
    current commit. Stop at the configured iteration cap, a review timeout, or
    an unavailable integration and report the actual score and remaining work.
    Do not claim success or raise the cap automatically. Present the PR URL.
@@ -83,8 +84,8 @@ wrote or changed, not to prose you didn't touch.
 6. Open the PR. The body must explain what changed, how it was tested (every
    claim backed by evidence), before/after proof, and any risks or follow-up
    work. Run the title and body through `/unslop` before posting.
-7. Run `/greploop` when applicable, with the success and stopping conditions
-   above. `/greploop-apps` selects the alternate trigger in that same workflow.
+7. If Greptile was asked for, run `/greploop` with the success and stopping
+   conditions above. `/greploop-apps` selects the alternate trigger in that same workflow.
 8. End by presenting the PR URL.
 
 Do not merge the PR unless explicitly instructed. Keep the worktree until
